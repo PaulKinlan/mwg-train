@@ -25,24 +25,24 @@ test('fast-gate runs a changed test file directly', () => {
 
 test('fast-gate includes transitive dependents', () => {
   // src/design/yaml.mjs is imported by src/design/contract.mjs, which is imported by test/design-contract.test.mjs
-  const env = { ...process.env, GIT_CHANGED: 'src/design/yaml.mjs' };
+  const env = { ...process.env, GIT_CHANGED: 'src/design/yaml.mjs', FAST_GATE_LIST: '1' };
   const res = spawnSync('node', [FAST_GATE], { cwd: ROOT, env, encoding: 'utf8' });
-  assert.strictEqual(res.status, 0);
+  assert.strictEqual(res.status, 0, res.stderr);
   assert.ok(res.stdout.includes('test/design-contract.test.mjs'), 'must run test/design-contract.test.mjs');
   assert.ok(res.stdout.includes('test/design-yaml.test.mjs'), 'must run test/design-yaml.test.mjs');
 });
 
 test('fast-gate routes training design markdown to checks', () => {
-  const env = { ...process.env, GIT_CHANGED: 'docs/train/design/booking/plan.md' };
+  const env = { ...process.env, GIT_CHANGED: 'docs/train/design/booking/plan.md', FAST_GATE_LIST: '1' };
   const res = spawnSync('node', [FAST_GATE], { cwd: ROOT, env, encoding: 'utf8' });
-  assert.strictEqual(res.status, 0);
+  assert.strictEqual(res.status, 0, res.stderr);
   assert.ok(res.stdout.includes('check:train-design'));
 });
 
 test('fast-gate routes eval design markdown to check:design-schema', () => {
-  const env = { ...process.env, GIT_CHANGED: 'docs/eval/design/booking/plan.md' };
+  const env = { ...process.env, GIT_CHANGED: 'docs/eval/design/booking/plan.md', FAST_GATE_LIST: '1' };
   const res = spawnSync('node', [FAST_GATE], { cwd: ROOT, env, encoding: 'utf8' });
-  assert.strictEqual(res.status, 0);
+  assert.strictEqual(res.status, 0, res.stderr);
   assert.ok(res.stdout.includes('check:design-schema'));
 });
 
@@ -295,4 +295,33 @@ test('an archetype README change runs the theme-control brief gate', () => {
   assert.strictEqual(res.status, 0, res.stderr);
   assert.ok(res.stdout.includes('check:state-controls'), `the brief gate must run for a README: ${res.stdout}`);
   assert.ok(res.stdout.includes('check:baseline-label'), `and keep its routed checks: ${res.stdout}`);
+});
+
+test('fast-gate exempts .github/ config files like dependabot.yml and workflows', () => {
+  const dep = spawnSync('node', [FAST_GATE], {
+    cwd: ROOT,
+    env: { ...process.env, GIT_CHANGED: '.github/dependabot.yml' },
+    encoding: 'utf8',
+  });
+  assert.strictEqual(dep.status, 0, dep.stderr);
+  assert.ok(dep.stdout.includes('fast-gate: passed: test/checks-wired.test.mjs'), dep.stdout);
+
+  const wf = spawnSync('node', [FAST_GATE], {
+    cwd: ROOT,
+    env: { ...process.env, GIT_CHANGED: '.github/workflows/ci.yml', FAST_GATE_LIST: '1' },
+    encoding: 'utf8',
+  });
+  assert.strictEqual(wf.status, 0, wf.stderr);
+  assert.match(wf.stdout, /suites=\[test\/checks-wired\.test\.mjs\]/);
+});
+
+test('fast-gate still routes .github/ markdown docs to doc checks before exemption', () => {
+  const res = spawnSync('node', [FAST_GATE], {
+    cwd: ROOT,
+    env: { ...process.env, GIT_CHANGED: '.github/PULL_REQUEST_TEMPLATE.md', FAST_GATE_LIST: '1' },
+    encoding: 'utf8',
+  });
+  assert.strictEqual(res.status, 0, res.stderr);
+  assert.ok(res.stdout.includes('check:doc-links'), res.stdout);
+  assert.ok(res.stdout.includes('check:baseline-label'), res.stdout);
 });

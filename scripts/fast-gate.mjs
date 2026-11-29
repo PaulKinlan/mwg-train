@@ -312,6 +312,7 @@ function isExempt(file) {
     file.endsWith('.svg') ||
     file.startsWith('.fleet/') ||
     file.startsWith('.beads/') ||
+    file.startsWith('.github/') ||
     file.startsWith('deploy/') ||
     file === '.gitignore' ||
     file === 'package-lock.json'
